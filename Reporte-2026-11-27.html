@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cambios Firewalls 27-11</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: informe de una columna; resumen arriba, bitácora filtrable por equipo, luego hallazgos y pendientes */
+:root{
+  color-scheme: light;
+  --bg:#f5f7f8; --panel:#ffffff; --fg:#17232b; --muted:#5a6b76; --line:#d8e0e5;
+  --accent:#0f6e7a; --accent-soft:#e2f1f3;
+  --ok:#2f7d4f; --ok-soft:#e3f2e8;
+  --warn:#9a6500; --warn-soft:#fbf0d9;
+  --crit:#b3261e; --crit-soft:#fbe4e2;
+  --info:#3c5ea8; --info-soft:#e6ecf8;
+  --font-body:"IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --font-mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0f171c; --panel:#162229; --fg:#e3eaee; --muted:#93a5b0; --line:#2a3a44;
+  --accent:#4fb8c4; --accent-soft:#163a40;
+  --ok:#6cc48f; --ok-soft:#173826; --warn:#e0b04f; --warn-soft:#3a2e12;
+  --crit:#f08a82; --crit-soft:#41201d; --info:#8fa9e6; --info-soft:#1f2a45; color-scheme: dark }}
+:root[data-theme="dark"]{
+  --bg:#0f171c; --panel:#162229; --fg:#e3eaee; --muted:#93a5b0; --line:#2a3a44;
+  --accent:#4fb8c4; --accent-soft:#163a40;
+  --ok:#6cc48f; --ok-soft:#173826; --warn:#e0b04f; --warn-soft:#3a2e12;
+  --crit:#f08a82; --crit-soft:#41201d; --info:#8fa9e6; --info-soft:#1f2a45; color-scheme: dark }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--font-body)}
+.wrap{max-width:1120px;margin:0 auto;padding-block:32px 64px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:1.9rem;font-weight:700}
+h2{font-size:1.3rem;font-weight:600;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;font-weight:600}
+p{margin:0;max-width:72ch}
+code,.mono{font-family:var(--font-mono);font-size:.86em}
+code{background:var(--accent-soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.eyebrow{font:500 .75rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.muted{color:var(--muted)}
+section{display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-direction:column;gap:10px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--muted);font-size:.9rem}
+.meta b{color:var(--fg);font-weight:500}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi .n{font:600 1.8rem var(--font-mono);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:.85rem;color:var(--muted)}
+.kpi.k-ok .n{color:var(--ok)} .kpi.k-warn .n{color:var(--warn)} .kpi.k-crit .n{color:var(--crit)} .kpi.k-info .n{color:var(--info)}
+
+.callout{border-left:3px solid var(--warn);background:var(--warn-soft);padding:12px 16px;border-radius:0 6px 6px 0;display:flex;flex-direction:column;gap:6px}
+.callout.crit{border-color:var(--crit);background:var(--crit-soft)}
+
+.fwmap{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto}
+.fwgrid{display:grid;grid-template-columns:repeat(3,minmax(200px,1fr));gap:10px;min-width:640px}
+.fw{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;font-size:.86rem}
+.fw .name{font:600 .95rem var(--font-mono)}
+.fw.down{border-color:var(--crit);background:var(--crit-soft)}
+.fw.nodata{border-style:dashed}
+.fw .st{font-size:.78rem;font-weight:600}
+.fw.down .st{color:var(--crit)} .fw.up .st{color:var(--ok)} .fw.nodata .st{color:var(--muted)}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters span{font-size:.85rem;color:var(--muted);margin-right:4px}
+.chip{font:500 .82rem var(--font-mono);border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:5px 11px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.tbl{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font:600 .72rem var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td.date{font-family:var(--font-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+td.fwc{font:600 .85rem var(--font-mono);white-space:nowrap}
+.tl{min-width:860px}
+
+.tag{display:inline-block;font:600 .7rem var(--font-mono);padding:2px 8px;border-radius:4px;white-space:nowrap;letter-spacing:.02em}
+.t-api{background:var(--ok-soft);color:var(--ok)}
+.t-gui{background:var(--info-soft);color:var(--info)}
+.t-3ro{background:var(--warn-soft);color:var(--warn)}
+.t-det{background:var(--crit-soft);color:var(--crit)}
+.t-loc{background:var(--accent-soft);color:var(--accent)}
+.sev{display:inline-block;font:600 .7rem var(--font-mono);padding:2px 8px;border-radius:4px;white-space:nowrap}
+.s-c{background:var(--crit-soft);color:var(--crit)} .s-a{background:var(--warn-soft);color:var(--warn)}
+.s-m{background:var(--info-soft);color:var(--info)}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.82rem;color:var(--muted)}
+.legend div{display:flex;gap:6px;align-items:center}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+ul.list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+ul.check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.check li{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:start}
+ul.check li::before{content:"";width:12px;height:12px;border:1.5px solid var(--muted);border-radius:3px;margin-top:5px}
+footer{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:4px}
+@media (max-width:520px){ h1{font-size:1.5rem} }
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+.t-ver{background:var(--crit-soft);color:var(--crit);outline:1px dashed var(--crit)}
+.window{font-size:.78rem;color:var(--muted);display:block;margin-top:2px;font-family:var(--font-body)}
+.t-me{background:var(--ok-soft);color:var(--ok);outline:1px solid var(--ok)}
+
+a{color:var(--accent)} tr[hidden]{display:none}
+@media print{.filters{display:none} .tbl{overflow:visible}}</style></head><body><div class="wrap">
+<header><span class="eyebrow">Sándwich MEYAJ · Sophos SFOS · Reporte 11</span><h1>Cambios en firewalls del 27-11-2026</h1><p class="muted">Dos eventos en FW3, los dos tuyos. Además, por el log de consola, creaste un grupo de URL y ampliaste otros dos. En FW1, FW2 y FW3M no hubo cambios.</p>
+<div class="meta"><span>Periodo <b>26-11-2026 22:36 → 27-11-2026 23:59:59</b></span><span>Horas <b>locales (UTC-6)</b></span></div>
+<div class="meta"><span>Fuentes Bitácora <code>/log/configuration-audit.log</code> (FW1, FW2, FW3, descargada el 30-11 15:56 con MD5 verificado), log de consola <code>apache_access.log</code> (FW1, FW2, FW3, 26-11 al 30-11) y respaldo API completo en 5 equipos (base 26-11 22:32–22:36; intermedios de FW3 el 28-11 12:37–12:44 y 14:03–14:11; nuevo 30-11 15:55–16:08).</span></div><div class="meta"><a href="Reporte-2026-11-26.html">← Reporte 26-11</a> · <a href="index.html">Índice</a> · <a href="Reporte-2026-11-28.html">Reporte 28-11 →</a></div></header>
+<section><h2>Resumen</h2><div class="kpis"><div class="kpi k-info"><span class="n">2</span><span class="l">Eventos en bitácora de auditoría</span></div><div class="kpi k-ok"><span class="n">1</span><span class="l">Cambio real fechado con certeza</span></div><div class="kpi k-warn"><span class="n">2</span><span class="l">Cambios probables (grupos de URL)</span></div><div class="kpi k-info"><span class="n">4</span><span class="l">Sesiones de consola registradas</span></div></div>
+<div class="callout"><h3>Solo hubo cambios en FW3, todos tuyos, entre las 21:55 y las 23:01</h3><p>Agregaste la <code>192.168.104.39</code> al objeto <code>BMX AGENTE DIGITAL</code>. Según el log de consola, también creaste el grupo de URL <code>BMXAgenteDigital</code> y ampliaste los grupos de URL de agente y agente email. Un tercero entró por la mañana con la cuenta compartida <code>admin</code> a FW1, FW2 y FW3, pero no abrió ningún editor.</p></div></section>
+<section><h2>Estado de los equipos en este periodo</h2><div class="fwmap"><div class="fwgrid"><div class="fw up"><span class="name">FW1 · 10.10.5.250</span><span>Borde Servidores</span><span class="st">Acceso OK · sin cambios</span></div><div class="fw up"><span class="name">FW2 · 10.10.5.251</span><span>Borde Milla (.103 / .106)</span><span class="st">Acceso OK · sin cambios</span></div><div class="fw up"><span class="name">FW3 · 10.10.5.252</span><span>Borde Banamex (.104)</span><span class="st">Acceso OK · 2 eventos + cambios web</span></div><div class="fw nodata"><span class="name">FW1M · ¿10.10.5.4?</span><span>Interno Servidores</span><span class="st">Sin acceso · no revisado</span></div><div class="fw nodata"><span class="name">FW2M · 10.10.5.2</span><span>Interno Milla</span><span class="st">Acceso OK · ver cambios sin fecha (reporte 29-11)</span></div><div class="fw up"><span class="name">FW3M · 10.10.5.3</span><span>Interno Banamex (.104)</span><span class="st">Acceso OK · sin cambios detectados</span></div></div></div></section>
+<section><h2>Cambios con fecha, hora y usuario</h2><div class="legend"><div><span class="tag t-gui">Usuaria</span> tú, por consola web</div><div><span class="tag t-api">Script API</span> cambios hechos por API desde tu PC</div><div><span class="tag t-3ro">Otro usuario</span> cuenta nominal de otra persona</div><div>Usuario, IP y hora exactos de la bitácora del equipo</div></div><div class="tbl"><table class="tl"><thead><tr><th>Hora</th><th>Equipo</th><th>Usuario / origen</th><th>Objeto</th><th>Cambio</th><th>Efecto</th></tr></thead><tbody><tr><td class="date">21:55:35</td><td class="fwc">FW3</td><td><span class="tag t-gui">Usuaria</span> <code>sofia.navarrete</code> @ <code>10.10.81.147</code><span class="window">consola web</span></td><td>IP host (lista) <code>BMX AGENTE DIGITAL</code></td><td>Se agregó <code>192.168.104.39</code>. Ahora: .39, .40, .41, .42.</td><td>Ese día el objeto no estaba en ninguna regla, así que no cambió la navegación. El 28-11 a las 16:28 se usó en la regla nueva <code>BMX_Agente_digital</code>.</td></tr><tr><td class="date">22:45:51</td><td class="fwc">FW3</td><td><span class="tag t-gui">Usuaria</span> <code>sofia.navarrete</code> @ <code>10.10.81.147</code><span class="window">consola web</span></td><td>Regla <code>BMX_Agente</code></td><td>Guardada <b>sin cambios</b> en la regla (el antes y el después son idénticos).</td><td>Ninguno en la regla. Abriste el editor de la web policy a las 22:47 (ver abajo).</td></tr></tbody></table></div></section>
+<section><h2>Cambios detectados, con fecha probable en este día</h2><p>La bitácora no registra grupos de URL ni web policies. Estos cambios aparecen entre el respaldo del 26-11 22:35 y el del 28-11 12:41. El log de consola muestra que el editor de grupos de URL solo se abrió desde tu IP: alta a las 21:57 y ediciones a las 22:52, 22:53, 22:57 y 22:58. Por eso la fecha probable es esta noche. También abriste ese editor el 28-11 (08:44 y 10:13–10:26), así que no se puede descartar que una parte sea del 28-11.</p><div class="tbl"><table class="tl"><thead><tr><th>Hora</th><th>Equipo</th><th>Usuario / origen</th><th>Objeto</th><th>Cambio</th><th>Efecto</th></tr></thead><tbody><tr><td class="date">21:57 – 22:58</td><td class="fwc">FW3</td><td><span class="tag t-gui">Usuaria</span> <code>sofia.navarrete</code> @ <code>10.10.81.147</code><span class="window">consola web</span></td><td>Grupo de URL <code>BMXAgenteDigital</code></td><td><b>Alta</b>, descripción "solicitud 27-11-26": akrobpo.calixtachat.com, cwmilla.nuxiba.com, movilidad.winstondata.com, outlook.office365.com, portal.office.com, svrmillabmx, www.office.com.</td><td>Se usa como Allow en <code>BMX_AgenteDigital</code> y <code>NW_SECURED AGENTE</code> (y, según la base de datos, en <code>NW_BMX_Agente</code>).</td></tr><tr><td class="date">22:52 – 22:58</td><td class="fwc">FW3</td><td><span class="tag t-gui">Usuaria</span> <code>sofia.navarrete</code> @ <code>10.10.81.147</code><span class="window">consola web</span></td><td>Grupos de URL <code>BMX AGENTE #7107</code> y <code>BMX AGENTE EMAIL #7107</code></td><td>Al primero se le agregaron akrobpo.calixtachat.com, outlook.office365.com, portal.office.com, www.office.com y svrmillabmx. Al segundo, svrmillabmx.</td><td>Más sitios permitidos para los agentes de Banamex.</td></tr></tbody></table></div>
+<div class="card"><h3>Web policies: el editor se abrió esta noche, pero los cambios se reportan el 28-11</h3><p>Abriste el editor de web policies a las 21:44, 22:47 y 23:01. Las cuatro web policies que cambiaron en el FW3 (<code>NW_BMX_Agente</code>, <code>NW_BMX AGENTE EMAIL</code>, <code>BMX_AgenteDigital</code>, <code>NW_SECURED AGENTE</code>) se detallan en el reporte del 28-11. Ese día volviste a abrir el editor varias veces, de 08:15 a 12:22, y el cambio de <code>NW_BMX_Agente</code> quedó ubicado el 28-11 a las 10:11. Alguno de los otros pudo guardarse esta noche.</p></div></section>
+<section><h2>Actividad en consola web</h2><p class="muted">Quién entró a cada firewall y qué editores abrió. Es evidencia de acceso, no de cambio. Las lecturas automáticas por API desde tu PC no se cuentan.</p><div class="tbl"><table class="tl"><thead><tr><th>Actividad</th><th>Equipo</th><th>IP</th><th>Peticiones</th><th>Editores abiertos</th></tr></thead><tbody><tr><td class="date">26-11 22:52 – 23:02</td><td class="fwc">FW1 · FW2 · FW3</td><td><code>10.10.81.147</code><span class="window">sofia.navarrete (tu PC)</span></td><td class="mono">241 · 336 · 351</td><td>Sin editores abiertos<span class="window">Revisión después del corte del reporte del 26-11 (22:36).</span></td></tr><tr><td class="date">07:00:41 – 12:03:34</td><td class="fwc">FW1 · FW2 · FW3</td><td><code>10.10.81.140</code><span class="window">admin, cuenta compartida (IP de tercero)</span></td><td class="mono">161 · 342 · 759</td><td>Sin editores abiertos</td></tr><tr><td class="date">21:10:51 – 23:08:32</td><td class="fwc">FW3</td><td><code>10.10.81.147</code><span class="window">sofia.navarrete (tu PC)</span></td><td class="mono">628</td><td>regla de firewall <span class="muted">(NetworkPolicyEdit×6)</span>, IP host <span class="muted">(IPHostEdit×2)</span>, web policy <span class="muted">(WebFilterPolicyTestEdit×3)</span>, grupo de URL <span class="muted">(URLGroupAdd×5)</span><span class="window">Coincide con los eventos de las 21:55 y 22:45.</span></td></tr><tr><td class="date">23:04:25 – 23:06:53</td><td class="fwc">FW1 · FW2</td><td><code>10.10.81.147</code><span class="window">sofia.navarrete (tu PC)</span></td><td class="mono">138 · 131</td><td>Sin editores abiertos</td></tr></tbody></table></div></section>
+<section><h2>Alcance y límites de la evidencia</h2><div class="card"><ul class="list">
+<li><b>FW1M no se revisó:</b> sigue sin acceso desde esta PC.</li>
+<li><b>FW2M y FW3M no tienen bitácora disponible:</b> sus cambios solo se detectan comparando respaldos, sin usuario ni hora.</li>
+<li><b>La bitácora de FW1, FW2 y FW3 no registra</b> web policies, categorías web, grupos de URL, usuarios, rutas ni VPN. Esos cambios se fechan con el log de consola y con los respaldos intermedios del FW3 del 28-11 (12:37 y 14:03), y quedan marcados como probables.</li>
+<li><b>El log de consola da IP y hora, no usuario ni contenido guardado.</b> Abrir un editor no prueba que se haya guardado algo. La relación IP → usuario viene de la bitácora de auditoría.</li>
+<li><b>Las horas son las del reloj de cada firewall</b>, en hora local (UTC-6). La bitácora y el log de consola guardan UTC y aquí se convirtieron.</li>
+</ul></div></section>
+<footer><span>Generado el 30-11-2026. Para este reporte no se aplicó ningún cambio en los firewalls: solo lecturas (Get por API y comandos de lectura por SSH, incluida una consulta de solo lectura a la base de datos del FW3).</span><span>Las lecturas de este reporte aparecen en los logs desde <code>10.10.81.147</code> el 30-11 a partir de las 15:54.</span></footer>
+</div></body></html>
