@@ -14,3 +14,5 @@
 * [Reporte 27 de Noviembre 2026](https://htmlpreview.github.io/?https://github.com/SofiaNavarreteee/repo-cambiosfw/blob/main/Reporte-2026-11-27.html)
 * [Reporte 28 de Noviembre 2026](https://htmlpreview.github.io/?https://github.com/SofiaNavarreteee/repo-cambiosfw/blob/main/Reporte-2026-11-28.html)
 * [Reporte 29 de Noviembre 2026](https://htmlpreview.github.io/?https://github.com/SofiaNavarreteee/repo-cambiosfw/blob/main/Reporte-2026-11-29.html)
+* [Reporte 30 de Noviembre 2026](https://htmlpreview.github.io/?https://github.com/SofiaNavarreteee/repo-cambiosfw/blob/main/Reporte-2026-11-30.html)
+* [Reporte 01 de Diciembre 2026](https://htmlpreview.github.io/?https://github.com/SofiaNavarreteee/repo-cambiosfw/blob/main/Reporte-2026-12-01.html)
