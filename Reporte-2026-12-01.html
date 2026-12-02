@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cambios Firewalls 01-12</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: informe de una columna; resumen arriba, bitácora filtrable por equipo, luego hallazgos y pendientes */
+:root{
+  color-scheme: light;
+  --bg:#f5f7f8; --panel:#ffffff; --fg:#17232b; --muted:#5a6b76; --line:#d8e0e5;
+  --accent:#0f6e7a; --accent-soft:#e2f1f3;
+  --ok:#2f7d4f; --ok-soft:#e3f2e8;
+  --warn:#9a6500; --warn-soft:#fbf0d9;
+  --crit:#b3261e; --crit-soft:#fbe4e2;
+  --info:#3c5ea8; --info-soft:#e6ecf8;
+  --font-body:"IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --font-mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0f171c; --panel:#162229; --fg:#e3eaee; --muted:#93a5b0; --line:#2a3a44;
+  --accent:#4fb8c4; --accent-soft:#163a40;
+  --ok:#6cc48f; --ok-soft:#173826; --warn:#e0b04f; --warn-soft:#3a2e12;
+  --crit:#f08a82; --crit-soft:#41201d; --info:#8fa9e6; --info-soft:#1f2a45; color-scheme: dark }}
+:root[data-theme="dark"]{
+  --bg:#0f171c; --panel:#162229; --fg:#e3eaee; --muted:#93a5b0; --line:#2a3a44;
+  --accent:#4fb8c4; --accent-soft:#163a40;
+  --ok:#6cc48f; --ok-soft:#173826; --warn:#e0b04f; --warn-soft:#3a2e12;
+  --crit:#f08a82; --crit-soft:#41201d; --info:#8fa9e6; --info-soft:#1f2a45; color-scheme: dark }
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--font-body)}
+.wrap{max-width:1120px;margin:0 auto;padding-block:32px 64px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
+  display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{text-wrap:balance;line-height:1.2;margin:0}
+h1{font-size:1.9rem;font-weight:700}
+h2{font-size:1.3rem;font-weight:600;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;font-weight:600}
+p{margin:0;max-width:72ch}
+code,.mono{font-family:var(--font-mono);font-size:.86em}
+code{background:var(--accent-soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.eyebrow{font:500 .75rem var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.muted{color:var(--muted)}
+section{display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-direction:column;gap:10px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 20px;color:var(--muted);font-size:.9rem}
+.meta b{color:var(--fg);font-weight:500}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi .n{font:600 1.8rem var(--font-mono);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:.85rem;color:var(--muted)}
+.kpi.k-ok .n{color:var(--ok)} .kpi.k-warn .n{color:var(--warn)} .kpi.k-crit .n{color:var(--crit)} .kpi.k-info .n{color:var(--info)}
+
+.callout{border-left:3px solid var(--warn);background:var(--warn-soft);padding:12px 16px;border-radius:0 6px 6px 0;display:flex;flex-direction:column;gap:6px}
+.callout.crit{border-color:var(--crit);background:var(--crit-soft)}
+
+.fwmap{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto}
+.fwgrid{display:grid;grid-template-columns:repeat(3,minmax(200px,1fr));gap:10px;min-width:640px}
+.fw{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;font-size:.86rem}
+.fw .name{font:600 .95rem var(--font-mono)}
+.fw.down{border-color:var(--crit);background:var(--crit-soft)}
+.fw.nodata{border-style:dashed}
+.fw .st{font-size:.78rem;font-weight:600}
+.fw.down .st{color:var(--crit)} .fw.up .st{color:var(--ok)} .fw.nodata .st{color:var(--muted)}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters span{font-size:.85rem;color:var(--muted);margin-right:4px}
+.chip{font:500 .82rem var(--font-mono);border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:5px 11px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.tbl{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font:600 .72rem var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg);position:sticky;top:0}
+tr:last-child td{border-bottom:0}
+td.date{font-family:var(--font-mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+td.fwc{font:600 .85rem var(--font-mono);white-space:nowrap}
+.tl{min-width:860px}
+
+.tag{display:inline-block;font:600 .7rem var(--font-mono);padding:2px 8px;border-radius:4px;white-space:nowrap;letter-spacing:.02em}
+.t-api{background:var(--ok-soft);color:var(--ok)}
+.t-gui{background:var(--info-soft);color:var(--info)}
+.t-3ro{background:var(--warn-soft);color:var(--warn)}
+.t-det{background:var(--crit-soft);color:var(--crit)}
+.t-loc{background:var(--accent-soft);color:var(--accent)}
+.sev{display:inline-block;font:600 .7rem var(--font-mono);padding:2px 8px;border-radius:4px;white-space:nowrap}
+.s-c{background:var(--crit-soft);color:var(--crit)} .s-a{background:var(--warn-soft);color:var(--warn)}
+.s-m{background:var(--info-soft);color:var(--info)}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.82rem;color:var(--muted)}
+.legend div{display:flex;gap:6px;align-items:center}
+
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+ul.list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+ul.check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.check li{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:start}
+ul.check li::before{content:"";width:12px;height:12px;border:1.5px solid var(--muted);border-radius:3px;margin-top:5px}
+footer{font-size:.82rem;color:var(--muted);border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:4px}
+@media (max-width:520px){ h1{font-size:1.5rem} }
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+.t-ver{background:var(--crit-soft);color:var(--crit);outline:1px dashed var(--crit)}
+.window{font-size:.78rem;color:var(--muted);display:block;margin-top:2px;font-family:var(--font-body)}
+.t-me{background:var(--ok-soft);color:var(--ok);outline:1px solid var(--ok)}
+
+a{color:var(--accent)} tr[hidden]{display:none}
+@media print{.filters{display:none} .tbl{overflow:visible}}</style></head><body><div class="wrap">
+<header><span class="eyebrow">Sándwich MEYAJ · Sophos SFOS · Reporte 15</span><h1>Cambios en firewalls del 01-12-2026</h1><p class="muted">9 cambios. 7 son tuyos, hechos por API entre las 16:22 y las 16:26 para dar navegación libre a la red de invitados 10.6.6.0/24 (FW2 y FW2M). Los otros 2 son de terceros: una ruta nueva en FW3 hacia 172.168.0.0/26 y una regla NTP en FW3M para el switch SW2-MEYAJ. Sin cambios en FW1.</p>
+<div class="meta"><span>Periodo <b>01-12-2026 00:00 → 01-12-2026 22:41</b> (hora del respaldo final)</span><span>Horas <b>locales (UTC-6)</b></span></div>
+<div class="meta"><span>Fuentes Bitácora <code>/log/configuration-audit.log</code> (FW1, FW2, FW3, descargada el 01-12 22:58 con MD5 verificado), log de consola <code>apache_access.log</code> (FW1 con el archivo rotado el 01-12 13:55, FW2, FW3; días 30-11 y 01-12) y respaldo API completo en 5 equipos (base 30-11 15:55–16:09; intermedios de FW2/FW2M el 01-12 15:44–15:46, 16:17–16:20, 16:21–16:23 y 16:25–16:27; nuevo 01-12 22:41–22:56).</span></div><div class="meta"><a href="Reporte-2026-11-30.html">← Reporte 30-11</a> · <a href="index.html">Índice</a></div></header>
+<section><h2>Resumen</h2><div class="kpis"><div class="kpi k-info"><span class="n">2</span><span class="l">Eventos en bitácora de auditoría (FW2, tuyos)</span></div><div class="kpi k-ok"><span class="n">7</span><span class="l">Cambios tuyos (red de invitados)</span></div><div class="kpi k-warn"><span class="n">2</span><span class="l">Cambios de terceros (FW3, FW3M)</span></div><div class="kpi k-ok"><span class="n">0</span><span class="l">Cambios en FW1</span></div></div>
+<div class="callout"><h3>Cambios de terceros sin aviso en FW3 y FW3M</h3><p>Alguien habilitó NTP para el stack de switches <code>SW2-MEYAJ</code> (172.168.0.0/26): una regla en FW3M hacia los NTP de Cloudflare y una ruta de regreso en FW3 por 10.10.252.2. La ruta coincide con el acceso de <code>10.10.81.159</code> (cuenta compartida <code>admin</code>) a la página de rutas estáticas y con 6 llamadas a la API por <code>curl</code> entre las 15:10 y las 15:20. FW3M no tiene bitácora, así que la regla no se puede fechar.</p></div></section>
+<section><h2>Estado de los equipos en este periodo</h2><div class="fwmap"><div class="fwgrid"><div class="fw up"><span class="name">FW1 · 10.10.5.250</span><span>Borde Servidores</span><span class="st">Acceso OK · sin cambios</span></div><div class="fw up"><span class="name">FW2 · 10.10.5.251</span><span>Borde Milla (.103 / .106)</span><span class="st">Acceso OK · 3 cambios (tuyos)</span></div><div class="fw up"><span class="name">FW3 · 10.10.5.252</span><span>Borde Banamex (.104)</span><span class="st">Acceso OK · 1 cambio (tercero)</span></div><div class="fw nodata"><span class="name">FW1M · ¿10.10.5.4?</span><span>Interno Servidores</span><span class="st">Sin acceso · no revisado</span></div><div class="fw up"><span class="name">FW2M · 10.10.5.2</span><span>Interno Milla</span><span class="st">Acceso OK · 4 cambios (tuyos)</span></div><div class="fw up"><span class="name">FW3M · 10.10.5.3</span><span>Interno Banamex (.104)</span><span class="st">Acceso OK · 1 cambio sin fecha</span></div></div></div></section>
+<section><h2>Cambios con fecha, hora y usuario</h2><p class="muted">Ordenados por hora. Los de FW2M y la ruta de FW2 no aparecen en ninguna bitácora: se fecharon con los respaldos tomados antes y después de cada paso.</p><div class="tbl"><table class="tl"><thead><tr><th>Hora</th><th>Equipo</th><th>Usuario / origen</th><th>Objeto</th><th>Cambio</th><th>Efecto</th></tr></thead><tbody><tr><td class="date">15:10 – 15:20 <span class="window">probable; ventana 30-11 15:56 → 01-12 22:41</span></td><td class="fwc">FW3</td><td><span class="tag t-3ro">Probable · tercero</span><span class="window">IP <code>10.10.81.159</code> (cuenta compartida <code>admin</code>), API con <code>curl</code> y consola</span></td><td>Ruta estática <code>172.168.0.0/26</code></td><td><b>Alta</b>: gateway 10.10.252.2, interfaz Port2, distancia 1. Descripción: <i>“Retorno a switch SW2-MEYAJ (NTP)”</i>.</td><td>Regreso hacia la red de administración del stack de switches (172.168.0.x) por FW3M.</td></tr><tr><td class="date">sin hora <span class="window">ventana 30-11 16:07 → 01-12 22:54</span></td><td class="fwc">FW3M</td><td><span class="tag t-det">Sin bitácora</span><span class="window">usuario desconocido</span><span class="window">probablemente el mismo trabajo que la ruta de FW3</span></td><td>Regla <code>NTP_SW2_MEYAJ</code></td><td><b>Alta</b> al inicio de la lista (antes de <code>Outgoing test</code>): LAN→WAN, origen <code>SW_Admin</code> (172.168.0.0/26), destino <code>NTP_Cloudflare</code> (162.159.200.1) y <code>NTP_CLoudflare2</code> (162.159.200.123), servicio NTP, Accept, con log, sin filtros. Descripción: <i>“NTP del switch SW2-MEYAJ a Cloudflare”</i>.</td><td>Los switches de administración pueden sincronizar la hora con Cloudflare.</td></tr><tr><td class="date">16:22:01</td><td class="fwc">FW2</td><td><span class="tag t-api">API · tus scripts</span><span class="window"><code>admin</code> @ <code>10.10.81.147</code> (sofia.navarrete)</span></td><td>IP host <code>INVITADOS_10.6.6.0</code></td><td><b>Alta</b>: red 10.6.6.0/24.</td><td>Objeto nuevo.</td></tr><tr><td class="date">~16:22 <span class="window">entre respaldos 16:21:20 y 16:25:38 (hora PC)</span></td><td class="fwc">FW2</td><td><span class="tag t-api">API · tus scripts · sin bitácora</span><span class="window"><code>admin</code> @ <code>10.10.81.147</code> (sofia.navarrete)</span></td><td>Ruta estática <code>10.6.6.0/24</code></td><td><b>Alta</b>: gateway 10.10.251.2 por Port2. Descripción: <i>“Invitados 10.6.6.0/24 via FW2M”</i>.</td><td>Regreso hacia FW2M para la red de invitados.</td></tr><tr><td class="date">16:22:06</td><td class="fwc">FW2</td><td><span class="tag t-api">API · tus scripts</span><span class="window"><code>admin</code> @ <code>10.10.81.147</code> (sofia.navarrete)</span></td><td>Regla <code>INVITADOS_LIBRE</code></td><td><b>Alta</b> (#4, después de <code>ALLOW_FW2M_VPN_OUT_AXTEL</code>): LAN→WAN, origen <code>INVITADOS_10.6.6.0</code>, cualquier servicio, Accept, sin web filter, IPS ni app control, con log. La regla <code>apple</code> ahora va después de ella.</td><td>Los invitados navegan sin el filtro <code>MILLA_WEB</code>.</td></tr><tr><td class="date">16:23 – 16:26 <span class="window">entre respaldos 16:23:22 y 16:26:43 (hora PC)</span></td><td class="fwc">FW2M</td><td><span class="tag t-api">API · tus scripts · sin bitácora</span><span class="window"><code>admin</code> @ <code>10.10.81.147</code> (sofia.navarrete)</span></td><td>IP host <code>INVITADOS_10.6.6.0</code></td><td><b>Alta</b>: red 10.6.6.0/24.</td><td>Objeto nuevo.</td></tr><tr><td class="date">16:23 – 16:26</td><td class="fwc">FW2M</td><td><span class="tag t-api">API · tus scripts · sin bitácora</span><span class="window"><code>admin</code> @ <code>10.10.81.147</code> (sofia.navarrete)</span></td><td>IP host <code>redlibre</code></td><td>Rango de 10.6.6.2–.247 a <b>10.6.6.1–.253</b>.</td><td>La .1 y los AP también salen por <code>AccesoLibre</code> y la SD-WAN <code>wifi</code>.</td></tr><tr><td class="date">16:23 – 16:26</td><td class="fwc">FW2M</td><td><span class="tag t-api">API · tus scripts · sin bitácora</span><span class="window"><code>admin</code> @ <code>10.10.81.147</code> (sofia.navarrete)</span></td><td>DHCP <code>Invitados</code></td><td>DNS secundario de 4.4.4.4 a <b>8.8.4.4</b>.</td><td>Corrige un DNS que no es público.</td></tr><tr><td class="date">~16:25 <span class="window">último paso</span></td><td class="fwc">FW2M</td><td><span class="tag t-api">API · tus scripts · sin bitácora</span><span class="window"><code>admin</code> @ <code>10.10.81.147</code> (sofia.navarrete)</span></td><td>NAT <code>NO_NAT_INVITADOS_REAL_IP</code></td><td><b>Alta</b> (#10, después de <code>NO_NAT_LAN_103_REAL_IP</code>): origen 10.6.6.0/24, origen traducido = Original. <code>Capacitación Piso 2</code> solo cambió su referencia de posición.</td><td>Activa el cambio: FW2 ve a los invitados con su IP real y les aplica <code>INVITADOS_LIBRE</code>.</td></tr></tbody></table></div>
+<div class="card"><h3>Por confirmar</h3><ul class="check"><li>Quién pidió y quién aplicó la ruta 172.168.0.0/26 en FW3 y la regla <code>NTP_SW2_MEYAJ</code> en FW3M (IP <code>10.10.81.159</code>, cuenta compartida).</li><li>Si 10.10.252.2 es la IP de tránsito de FW3M, porque el regreso depende de eso.</li><li>Si la regla NTP debe quedar arriba de todo en FW3M (hoy está antes de <code>Outgoing test</code>).</li></ul></div></section>
+<section><h2>Actividad en consola web y API</h2><p class="muted">Quién entró a cada firewall y qué abrió. Es evidencia de acceso, no de cambio.</p><div class="tbl"><table class="tl"><thead><tr><th>Actividad</th><th>Equipo</th><th>IP</th><th>Peticiones</th><th>Páginas / editores abiertos</th></tr></thead><tbody><tr><td class="date">13:18:12 – 13:38:33</td><td class="fwc">FW2</td><td><code>10.10.81.146</code><span class="window">marco.gutierrez</span></td><td><span class="mono">427</span></td><td>Diagnóstico / salud del sistema.</td></tr><tr><td class="date">13:47:22 – 14:07:36</td><td class="fwc">FW3</td><td><code>10.10.81.146</code><span class="window">marco.gutierrez</span></td><td><span class="mono">78</span></td><td>Diagnóstico / salud del sistema.</td></tr><tr><td class="date">13:55:19 – 14:35:35</td><td class="fwc">FW1</td><td><code>10.10.81.146</code><span class="window">marco.gutierrez</span></td><td><span class="mono">573</span></td><td>Diagnóstico / salud del sistema.</td></tr><tr><td class="date">14:20:46 – 15:46:23</td><td class="fwc">FW2 · FW3 · FW1</td><td><code>10.10.81.146</code><span class="window">marco.gutierrez</span></td><td><span class="mono">2040 · 820 · 244</span></td><td>Reportes iView. Sin editores abiertos.</td></tr><tr><td class="date">14:50:37 – 15:40:10</td><td class="fwc">FW3</td><td><code>10.10.81.159</code><span class="window">tercero, cuenta compartida <code>admin</code></span></td><td><span class="mono">505 + 6 API</span></td><td>Visor de logs 15:10; interfaces 15:16; <b>ruteo por políticas y rutas estáticas</b> 15:17 y 15:20. <b>6 llamadas a la API con <code>curl</code></b> de 15:10:08 a 15:19:25.<span class="window">Coincide con la ruta nueva a 172.168.0.0/26. La bitácora no registra rutas, así que la atribución es probable.</span></td></tr><tr><td class="date">15:44:44 – 16:24:14</td><td class="fwc">FW2</td><td><code>10.10.81.147</code><span class="window">tu PC, API</span></td><td><span class="mono">23</span></td><td>Respaldos incrementales y el cambio de la red de invitados (ver <code>Cambio-2026-12-01-Red-Invitados-10.6.6.md</code>). FW2M no tiene log de consola.</td></tr><tr><td class="date">16:48:18 – 17:32:24</td><td class="fwc">FW3</td><td><code>10.10.81.140</code><span class="window">admin, cuenta compartida (tercero)</span></td><td><span class="mono">656</span></td><td>Panel de control. Sin editores abiertos.</td></tr><tr><td class="date">22:39:45 – 22:58:38</td><td class="fwc">FW1 · FW2 · FW3</td><td><code>10.10.81.147</code><span class="window">tu PC, lecturas de este reporte</span></td><td><span class="mono">49 · 49 · 49 API</span></td><td>Respaldo completo y descarga de bitácoras por SSH (solo lectura).</td></tr></tbody></table></div></section>
+<section><h2>Alcance y límites de la evidencia</h2><div class="card"><ul class="list"><li><b>FW1M no se revisó:</b> sigue sin acceso desde esta PC.</li><li><b>FW2M y FW3M no tienen bitácora disponible:</b> sus cambios solo se detectan comparando respaldos, sin usuario ni hora.</li><li><b>La bitácora de FW1, FW2 y FW3 no registra</b> web policies, categorías web, grupos de URL, usuarios, rutas ni VPN. Esos cambios se fechan con el log de consola y los respaldos intermedios, y quedan marcados como probables.</li><li><b>El log de consola da IP y hora, no usuario ni contenido guardado.</b> Abrir un editor no prueba que se haya guardado algo. La relación IP → usuario viene de la bitácora de auditoría.</li><li><b>Las horas son las del reloj de cada firewall</b>, en hora local (UTC-6). La bitácora y el log de consola guardan UTC y aquí se convirtieron. El reloj de los firewalls va unos 80 s atrás del de tu PC.</li><li><b>Tus cambios por API</b> quedan en la bitácora como <code>admin</code> @ <code>10.10.81.147</code>, porque los scripts usan esa cuenta. El detalle y la reversión están en <code>Cambio-2026-12-01-Red-Invitados-10.6.6.md</code>.</li><li><b>Fin del periodo:</b> 01-12 22:41. Lo que pase después irá en el siguiente reporte.</li></ul></div></section>
+<footer><span>Generado el 01-12-2026. Para este reporte no se aplicó ningún cambio en los firewalls: solo lecturas (Get por API y comandos de lectura por SSH). Las lecturas aparecen en los logs desde <code>10.10.81.147</code> el 01-12 a partir de las 22:39.</span></footer>
+</div></body></html>
